@@ -11,6 +11,18 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 prefix="$(get_tmux_option @claude_session_prefix 'claude-')"
 vim_keys="$(get_tmux_option @claude_vim_keys '0')"
+self="${BASH_SOURCE[0]}"
+
+# Actions that return the picker to its normal (non-rename) mode. Vim mode sits
+# in a disabled-search "nav" state with j/k/l/h/i rebound; plain mode just
+# re-enables search. Used by both the commit (--enter) and cancel (--esc) paths.
+exit_rename_mode() {
+  if [ "$vim_keys" = '1' ]; then
+    printf 'rebind(j,k,l,h,i)+change-prompt(nav> )+clear-query'
+  else
+    printf 'enable-search+change-prompt(> )+clear-query'
+  fi
+}
 
 emit_rows() {
   local now s state at path icon rank ago label
@@ -43,17 +55,35 @@ emit_rows() {
   exit 0
 }
 
-# picker.sh --rename <session>   prompt for a display label and store it in
-# @claude_label (empty input resets to the directory-name default). Kept as a
-# subcommand so the fzf bind stays free of the nested quotes/parens that fzf's
-# execute() parser chokes on.
-[ "${1:-}" = '--rename' ] && {
-  read -rp 'New label (empty to reset): ' label </dev/tty || exit 0
-  if [ -n "$label" ]; then
-    tmux set-option -t "$2" @claude_label "$label"
+# picker.sh --enter <session> <query>   fzf's `enter` binding routes here so the
+# key can double as "commit rename" or "jump", depending on mode. In rename mode
+# (prompt == "rename> ") the query becomes the new @claude_label — empty resets
+# to the directory-name default — and we print the actions that leave rename mode
+# and refresh the list; otherwise we just print `accept` to jump as usual. fzf
+# exports $FZF_PROMPT to the transform command that calls us.
+[ "${1:-}" = '--enter' ] && {
+  if [ "${FZF_PROMPT:-}" = 'rename> ' ]; then
+    if [ -n "${3:-}" ]; then
+      tmux set-option -t "$2" @claude_label "$3"
+    else
+      tmux set-option -u -t "$2" @claude_label
+    fi
+    printf '%s+reload(%s --list)' "$(exit_rename_mode)" "$self"
   else
-    tmux set-option -u -t "$2" @claude_label
+    printf 'accept'
   fi
+  exit 0
+}
+
+# picker.sh --esc   fzf's `esc` binding routes here. In rename mode it cancels
+# (leaves the label untouched); in vim search mode it drops back to nav mode;
+# otherwise it aborts the picker.
+[ "${1:-}" = '--esc' ] && {
+  case "${FZF_PROMPT:-}" in
+  'rename> ') exit_rename_mode ;;
+  'search> ') printf 'disable-search+change-prompt(nav> )' ;;
+  *) printf 'abort' ;;
+  esac
   exit 0
 }
 
@@ -62,7 +92,6 @@ if ! command -v fzf >/dev/null 2>&1; then
   exit 0
 fi
 
-self="${BASH_SOURCE[0]}"
 export FZF_DEFAULT_OPTS=''
 
 if [ "$vim_keys" = "1" ]; then
@@ -71,20 +100,23 @@ if [ "$vim_keys" = "1" ]; then
     --preview="tmux capture-pane -ept {2}" --preview-window='right,62%' \
     --prompt='nav> ' \
     --bind="ctrl-x:execute-silent(tmux kill-session -t {2})+reload($self --list)" \
-    --bind="ctrl-r:execute($self --rename {2})+reload($self --list)" \
+    --bind="ctrl-r:unbind(j,k,l,h,i)+change-prompt(rename> )+clear-query" \
+    --bind="enter:transform:$self --enter {2} {q}" \
     --bind="start:disable-search" \
     --bind="j:down" \
     --bind="k:up" \
     --bind="l:accept" \
     --bind="h:abort" \
     --bind="i:enable-search+change-prompt(search> )" \
-    --bind='esc:transform:[ "$FZF_PROMPT" = "search> " ] && echo "disable-search+change-prompt(nav> )" || echo "abort"')
+    --bind="esc:transform:$self --esc")
 else
   sel=$(emit_rows | fzf --ansi --delimiter=$'\t' --with-nth=3,4,5,6 \
     --reverse --cycle --header='Claude sessions · enter: jump · ctrl-x: kill · ctrl-r: rename' \
     --preview="tmux capture-pane -ept {2}" --preview-window='right,62%' \
     --bind="ctrl-x:execute-silent(tmux kill-session -t {2})+reload($self --list)" \
-    --bind="ctrl-r:execute($self --rename {2})+reload($self --list)")
+    --bind="ctrl-r:disable-search+change-prompt(rename> )+clear-query" \
+    --bind="enter:transform:$self --enter {2} {q}" \
+    --bind="esc:transform:$self --esc")
 fi
 
 [ -z "$sel" ] && exit 0

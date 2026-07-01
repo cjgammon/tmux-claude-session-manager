@@ -70,7 +70,7 @@ Inside the picker:
 | ------------------------- | ------------------------------------------------------------------------- |
 | `enter`                   | Jump to the session (switches to its origin window, resumes in the popup) |
 | `ctrl-x`                  | Kill the highlighted session                                              |
-| `ctrl-r`                  | Rename the highlighted session (empty input resets to the directory name) |
+| `ctrl-r`                  | Rename the highlighted session inline — type a label, `enter` to save (empty resets to the directory name), `esc` to cancel |
 | `↑` / `↓`, type to filter | fzf navigation                                                            |
 
 Sessions needing your attention (`waiting`, `idle`) sort to the top.
