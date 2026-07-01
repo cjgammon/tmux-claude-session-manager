@@ -70,9 +70,15 @@ Inside the picker:
 | ------------------------- | ------------------------------------------------------------------------- |
 | `enter`                   | Jump to the session (switches to its origin window, resumes in the popup) |
 | `ctrl-x`                  | Kill the highlighted session                                              |
+| `ctrl-r`                  | Rename the highlighted session (empty input resets to the directory name) |
 | `↑` / `↓`, type to filter | fzf navigation                                                            |
 
 Sessions needing your attention (`waiting`, `idle`) sort to the top.
+
+Each row shows a **label** — a custom name if you set one with `ctrl-r`, otherwise
+the session's directory name — so sessions in different repos are easy to tell
+apart. Labels are stored per-session in the `@claude_label` tmux option and don't
+affect the underlying session name.
 
 ## Status setup (optional, recommended)
 
