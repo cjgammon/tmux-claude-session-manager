@@ -50,7 +50,7 @@ export FZF_DEFAULT_OPTS=''
 if [ "$vim_keys" = "1" ]; then
   sel=$(emit_rows | fzf --ansi --delimiter=$'\t' --with-nth=3,4,5 \
     --reverse --cycle --header='Claude sessions · enter/l: jump · ctrl-x: kill · j/k: nav · i: search · esc: back/close' \
-    --preview="tmux capture-pane -ept {2}" --preview-window='right,62%,wrap' \
+    --preview="tmux capture-pane -ept {2}" --preview-window='right,62%' \
     --prompt='nav> ' \
     --bind="ctrl-x:execute-silent(tmux kill-session -t {2})+reload($self --list)" \
     --bind="start:disable-search" \
@@ -63,7 +63,7 @@ if [ "$vim_keys" = "1" ]; then
 else
   sel=$(emit_rows | fzf --ansi --delimiter=$'\t' --with-nth=3,4,5 \
     --reverse --cycle --header='Claude sessions · enter: jump · ctrl-x: kill' \
-    --preview="tmux capture-pane -ept {2}" --preview-window='right,62%,wrap' \
+    --preview="tmux capture-pane -ept {2}" --preview-window='right,62%' \
     --bind="ctrl-x:execute-silent(tmux kill-session -t {2})+reload($self --list)")
 fi
 
